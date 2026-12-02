@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time, to scale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Narrow:wght@500;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, patient, a little wry; the emptiness does the talking
+   IDEA: a geologist's core sample / stratigraphic chart, unrolled into one 1.2 km strip
+   PICTURE: lifetimes as dots, then the strip itself in official geologic colours, 1px = 1,000 years
+   COLOUR and TYPE: dark rock ground, bone-white ink, geologic colours as the only hues; Unbounded display + Archivo text
+   LAYOUT: fixed stage, vertical scroll drives horizontal travel; counter top-left, map and jump buttons at the bottom */
+:root{color-scheme:dark;--bg:#15120f;--ink:#efe9df;--mute:#9a9186;--line:#3a332c;--hi:#f2c14e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif}
+body{overflow-x:clip}
+#stage{position:fixed;inset:0;overflow:hidden}
+#bg{position:absolute;inset:0;pointer-events:none;--pc:#f2c14e}
+.px{position:absolute;left:0;right:0}
+.stars{inset:0;opacity:.55}
+.hill{bottom:0;-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x;-webkit-mask-size:auto 100%;mask-size:auto 100%;transition:background-color 1.2s}
+.h1{background:color-mix(in srgb,var(--pc) 6%,var(--bg));height:calc(34vh + 100px)}
+.h2{background:color-mix(in srgb,var(--pc) 10%,var(--bg));height:calc(23vh + 100px)}
+.h3{background:color-mix(in srgb,var(--pc) 15%,var(--bg));height:calc(12vh + 100px)}
+#track{position:absolute;top:0;left:0;height:100%;will-change:transform}
+.pan{position:absolute;top:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:20px max(6vw,20px) 120px}
+.pan h1{font:800 clamp(38px,7vw,84px)/1 Unbounded,Archivo,sans-serif;margin:0 0 .35em;letter-spacing:-.02em}
+.pan h2{font:800 clamp(24px,3.8vw,42px)/1.1 Unbounded,Archivo,sans-serif;letter-spacing:-.01em;margin:0 0 .45em;text-wrap:balance;max-width:18em}
+.pan p{max-width:34em;font-size:17px;color:var(--mute);margin:0 0 .8em}
+.pan p b{color:var(--ink)}
+.go{color:var(--hi)!important;font-weight:600}
+.dots{background:radial-gradient(circle,var(--dc,var(--ink)) 0 calc(var(--s) * .32),transparent calc(var(--s) * .32 + .6px)) 0 0/var(--s) var(--s)}
+.dots.me{--dc:var(--hi)}
+.rows{display:grid;gap:14px;margin-top:6px}
+.row{display:grid;grid-template-columns:15em 1fr;gap:16px;align-items:start}
+.row .lb{font-size:15px;line-height:1.3}
+.row .lb b{display:block;font:700 13px 'Archivo Narrow',sans-serif;color:var(--hi)}
+.big{margin:10px 0 18px}
+.len{display:grid;gap:10px;margin:8px 0 18px;max-width:34em}
+.len div{display:flex;gap:14px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px}
+.len b{flex:none;width:6.2em;font:800 19px Unbounded,Archivo,sans-serif;color:var(--hi);white-space:nowrap}
+.len span{color:#cfc7bb;font-size:15px}
+.strip{position:absolute;top:55%;height:22px}
+.seg{position:absolute;top:0;height:100%}
+.seg span{position:absolute;left:8px;top:-26px;font:700 13px 'Archivo Narrow',sans-serif;white-space:nowrap}
+.ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 1px,transparent 1px 1000px)}
+.tk{position:absolute;top:calc(55% + 28px);font:500 13px 'Archivo Narrow',sans-serif;color:#6d655b;transform:translateX(-50%);white-space:nowrap}
+.ev{position:absolute;top:0;height:100%;width:0}
+.ev::before{content:"";position:absolute;left:0;width:1px;background:var(--ink);opacity:.6}
+.ev.up::before{top:calc(55% - 34px);height:34px}
+.ev.dn::before{top:calc(55% + 22px);height:34px}
+.card{position:absolute;left:-1px;width:240px;border-left:2px solid var(--c,var(--ink));padding:2px 0 2px 12px}
+.ev.up .card{bottom:calc(45% + 34px)}
+.ev.dn .card{top:calc(55% + 56px)}
+.card .y{font:700 13px 'Archivo Narrow',sans-serif;color:var(--c,var(--hi))}
+.card h3{margin:3px 0 5px;font:700 17px/1.2 Unbounded,Archivo,sans-serif}
+.card p{margin:0;font-size:15px;color:#cfc7bb;line-height:1.4}
+.card.star{width:280px}
+.card.star p{color:var(--hi)}
+.note{position:absolute;top:22%;transform:translateX(-50%);width:min(320px,80vw);text-align:center;color:var(--mute);font-size:17px;font-style:italic}
+.now{position:absolute;top:0;height:100%;width:0}
+.now::before{content:"";position:absolute;left:-1px;width:6px;top:calc(55% - 60px);height:102px;background:var(--hi)}
+.now .card{bottom:calc(45% + 66px);left:2px;width:250px;border-left:0;padding-left:14px}
+.now .card p{color:var(--hi)}
+.outro b{color:var(--ink)}
+.back{min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--hi);color:#15120f;font:600 14px Unbounded,Archivo,sans-serif;cursor:pointer}
+.back:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.outro{position:absolute;top:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 max(5vw,20px) 100px}
+.outro h2{font:800 clamp(28px,4.4vw,46px)/1.1 Unbounded,Archivo,sans-serif;margin:0 0 .35em;text-wrap:balance}
+.outro>p{color:var(--mute);max-width:36em;margin:0 0 1.6em;font-size:17px}
+.zoom{position:relative;height:210px;margin:0 8px}
+.zoom .bar{position:absolute;left:0;right:0;top:94px;height:22px;background:linear-gradient(90deg,#c9c58a,#f9f97f)}
+.zoom .z{position:absolute;width:0;top:0;height:100%}
+.zoom .z::before{content:"";position:absolute;left:0;width:1px;background:var(--ink);opacity:.6}
+.zoom .z.up::before{top:60px;height:34px}.zoom .z.dn::before{top:116px;height:34px}
+.zoom .z div{position:absolute;width:9.5em;font-size:14px;line-height:1.25}
+.zoom .z.up div{bottom:150px}.zoom .z.dn div{top:150px}
+.zoom .z.r div{right:0;text-align:right}
+.zoom .z b{display:block;font:700 13px 'Archivo Narrow',sans-serif;color:var(--hi)}
+.zcap{display:flex;justify-content:space-between;color:var(--mute);font:500 13px 'Archivo Narrow',sans-serif;margin:8px 8px 0}
+#hud{position:fixed;top:0;left:0;right:0;padding:18px max(4vw,16px);pointer-events:none;background:linear-gradient(var(--bg) 55%,transparent);opacity:0;transition:opacity .4s}
+#hud.on{opacity:1}
+#ya{font:800 clamp(20px,4.2vw,44px)/1.1 Unbounded,Archivo,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#sub{color:var(--mute);font-size:15px;margin-top:4px;font-variant-numeric:tabular-nums}
+#sub b{color:var(--per,var(--ink))}
+#map{position:fixed;left:max(4vw,16px);right:max(4vw,16px);bottom:80px;height:30px;pointer-events:none}
+#mapbar{position:absolute;left:0;right:0;bottom:0;height:6px;display:flex;border-radius:3px;overflow:hidden;opacity:.85}
+#mapbar i{display:block;height:100%}
+#pin{position:absolute;bottom:-3px;width:2px;height:14px;background:var(--ink);transform:translateX(-1px)}
+#dist{position:absolute;right:0;bottom:12px;font:500 13px 'Archivo Narrow',sans-serif;color:var(--mute);white-space:nowrap}
+#navwrap{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:10px max(2vw,8px) 12px;background:linear-gradient(transparent,var(--bg) 35%)}
+#nav{flex:1;display:flex;gap:8px;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;scroll-behavior:smooth;padding:2px 2px 8px;scrollbar-width:thin;scrollbar-color:#4a423a transparent;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent)}
+#nav::-webkit-scrollbar{height:6px}#nav::-webkit-scrollbar-thumb{background:#4a423a;border-radius:3px}#nav::-webkit-scrollbar-track{background:transparent}
+.arr{flex:none;width:44px;height:44px;margin-bottom:6px;border-radius:50%;border:1px solid var(--line);background:#211c18;color:var(--ink);font:600 18px Archivo,sans-serif;cursor:pointer}
+.arr:hover{border-color:#6d655b}.arr:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.arr:disabled{opacity:.3;cursor:default}
+#nav button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:#211c18;color:var(--ink);font:600 14px Archivo,sans-serif;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:7px}
+#nav button:hover{border-color:#6d655b}
+#nav button:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+#nav button i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+#nav button[aria-current=true]{border-color:var(--c);background:#2c2520}
+#nav .sep{flex:none;width:1px;height:24px;background:var(--line)}
+#nav .end{font-family:Unbounded,Archivo,sans-serif;font-weight:600;font-size:13px;background:var(--hi);color:#15120f;border-color:var(--hi)}
+#nav .end:hover{border-color:var(--ink)}
+@media(max-width:600px){.card{width:200px}.card h3{font-size:15px}.card p{font-size:14px}.zoom .z div{width:6em;font-size:12px}.zoom{height:240px}
+  .row{grid-template-columns:1fr;gap:4px}.rows{gap:10px}.pan p{font-size:16px}.len b{font-size:19px;width:5.4em}}
+@media(prefers-reduced-motion:reduce){#hud{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="bg"></div><div id="track"></div></div>
+<div id="hud"><div id="ya"></div><div id="sub"></div></div>
+<div id="map"><div id="mapbar"></div><div id="pin"></div><div id="dist"></div></div>
+<div id="navwrap"><button class="arr" id="nl" aria-label="Scroll bookmarks left">‹</button><nav id="nav" aria-label="Jump through time"></nav><button class="arr" id="nr" aria-label="Scroll bookmarks right">›</button></div>
+<script>
+{
+const PX = 1000;               // years per pixel on the strip
+const START = 4.54e9;          // Earth forms
+const SPAN = START / PX;       // 4,540,000 px
+const LIFE = 80;               // years in a human life
+const MM = 0.2646;             // mm per CSS pixel
+
+const periods = [ // name, start (yrs ago), end, ICS colour
+  ['Hadean',4.54e9,4.0e9,'#ae027e'],['Archean',4.0e9,2.5e9,'#f0047f'],['Proterozoic',2.5e9,538.8e6,'#f73563'],
+  ['Cambrian',538.8e6,485.4e6,'#7fa056'],['Ordovician',485.4e6,443.8e6,'#009270'],['Silurian',443.8e6,419.2e6,'#b3e1b6'],
+  ['Devonian',419.2e6,358.9e6,'#cb8c37'],['Carboniferous',358.9e6,298.9e6,'#67a599'],['Permian',298.9e6,251.9e6,'#f04028'],
+  ['Triassic',251.9e6,201.4e6,'#812b92'],['Jurassic',201.4e6,145e6,'#34b2c9'],['Cretaceous',145e6,66e6,'#7fc64e'],
+  ['Paleogene',66e6,23.03e6,'#fd9a52'],['Neogene',23.03e6,2.58e6,'#ffe619'],['Quaternary',2.58e6,0,'#f9f97f']];
+
+const events = [
+  [4.54e9,'up','Earth forms','A ball of molten rock, pounded by asteroids. No air you could breathe, no oceans.'],
+  [4.5e9,'dn','The Moon is born','A Mars-sized body slams into Earth. The debris becomes the Moon.'],
+  [4.4e9,'up','The oldest crystals','Tiny zircons found in Australia hint that liquid water already existed.'],
+  [3.7e9,'dn','The first signs of life','Single cells. For the next ~3 billion years, that’s basically it.',1],
+  [3.5e9,'up','Microbe mats','Bacteria build layered rocks called stromatolites. Some still grow in Australia today.'],
+  [2.4e9,'dn','Oxygen arrives','Microbes doing photosynthesis fill the air with oxygen, poisoning much of early life.'],
+  [1.8e9,'up','Complex cells','Cells with a nucleus. Every animal, plant and fungus will descend from them.'],
+  [700e6,'dn','Snowball Earth','Ice spreads almost to the equator.'],
+  [575e6,'up','The first big creatures','Soft, strange, quilt-like organisms on the sea floor.'],
+  [538e6,'dn','Cambrian explosion','Eyes, shells, legs. Most major animal groups appear in a geological blink.',1],
+  [470e6,'up','Plants reach land','Moss-like plants creep out of the water. The land has been bare rock until now.'],
+  [445e6,'dn','First mass extinction','An ice age wipes out most marine species.'],
+  [375e6,'up','Fish walk','Tiktaalik, a fish with leg-like fins, drags itself toward land.'],
+  [340e6,'dn','Insects take flight','The first animals ever to fly.'],
+  [300e6,'up','Giant swamp forests','Dragonfly-like insects with 70 cm wingspans. Much of today’s coal grows here.'],
+  [252e6,'dn','The Great Dying','The worst extinction ever. Roughly 90% of ocean species vanish.'],
+  [231e6,'up','The first dinosaurs','Small, fast, two-legged. Nobody would guess what comes next.'],
+  [225e6,'dn','Early mammal relatives','Shrew-sized, nocturnal, staying out of the way.'],
+  [201e6,'up','Another mass extinction','It clears the field. Dinosaurs take over for 135 million years.'],
+  [180e6,'dn','Pangaea splits apart','The supercontinent starts drifting into the continents we know.'],
+  [150e6,'up','Stegosaurus','Also Archaeopteryx, a feathered dinosaur on the way to becoming birds.'],
+  [130e6,'dn','The first flowers','The planet has been green for ages. Now it gets colourful.'],
+  [68e6,'up','Tyrannosaurus rex','T. rex lived closer in time to you than to Stegosaurus.',1],
+  [66e6,'dn','Asteroid hits Mexico','A 10 km rock ends the age of dinosaurs. Except birds, which are dinosaurs.'],
+  [56e6,'up','The first primates','Small tree-dwellers. Your very distant family.'],
+  [50e6,'dn','Whales still have legs','Their ancestors walk around on land, deciding to go back to the sea.'],
+  [7e6,'up','Humans and chimps split','Our lineages go separate ways in Africa.'],
+  [3.3e6,'dn','First stone tools','Found in Kenya. Made before our own genus even existed.'],
+  [3.2e6,'up','Lucy','An Australopithecus who walked upright in what is now Ethiopia.'],
+  [1.9e6,'dn','Homo erectus','Tall, long-legged, and the first to spread out of Africa.'],
+  [1e6,'up','Fire, maybe','The earliest likely traces of controlled fire.'],
+  [300e3,'dn','Homo sapiens','Us. Only 300 pixels, about 8 cm, from now.',1],
+  [45e3,'up','Cave paintings','The oldest known art. 45 pixels from now.']
+];
+
+const notes = [
+  [620e3,'Every 100 pixels is about 1,250 human lifetimes.'],
+  [2.6e6,'Your whole life would be less than a tenth of one pixel.'],
+  [5e6,'All of written history is already behind you. It took 5 pixels.',1],
+  [9e6,'From here back, there is nothing you would call human.'],
+  [18e6,'The ancestors of apes swing through trees.'],
+  [28e6,'No humans. Not even close.'],
+  [40e6,'Mammals have the planet. They take their time with it.'],
+  [82e6,'Dinosaurs. Dinosaurs everywhere.'],
+  [95e6,'Still dinosaurs.'],
+  [112e6,'Still dinosaurs.'],
+  [140e6,'Dinosaurs rule for about 165 million years. Humans, so far: 0.3 million.'],
+  [165e6,'Every century you have ever read about would fit inside the first letter of this sentence.'],
+  [190e6,'Still Jurassic.'],
+  [242e6,'No more dinosaurs. They haven’t been invented yet.'],
+  [265e6,'Nothing much is happening. That is the point.'],
+  [285e6,'The continents are crunched together into one supercontinent: Pangaea.'],
+  [420e6,'Fish with jaws are the top predators.'],
+  [510e6,'Nearly all life is in the sea. The land is bare rock.'],
+  [620e6,'On Earth’s 24-hour clock (top left) it’s about 8:40 pm. From here back: no animals.'],
+  [850e6,'Welcome to what geologists really call “the boring billion”.'],
+  [1.0e9,'Still boring.'],
+  [1.2e9,'It’s right there in the name.'],
+  [1.4e9,'Still boring.'],
+  [1.6e9,'Still microbes. Maybe get a drink.'],
+  [2.0e9,'Still microbes.'],
+  [2.27e9,'Halfway through Earth’s history. Everything alive is a single cell.',1],
+  [2.6e9,'Still microbes.'],
+  [2.8e9,'You’ve scrolled about 740 metres.'],
+  [3.0e9,'Still microbes.'],
+  [3.3e9,'Life gets simpler and rarer the further back you go.'],
+  [3.9e9,'Not far now. About 170 metres to go.'],
+  [4.05e9,'Asteroids pound the surface.'],
+  [4.25e9,'The planet is still cooling. Nobody is here to notice.']
+];
+
+const lives = [
+  [80,'Your life','about 80 years',1],
+  [575,'Since the printing press','1450'],
+  [1910,'Since Rome was at its height','around 117 AD'],
+  [4500,'Since the Great Pyramid','built ~2560 BC'],
+  [5200,'Since writing was invented','Mesopotamia'],
+  [12000,'Since farming began','the end of the last Ice Age']
+];
+
+const track = document.getElementById('track');
+const hud = document.getElementById('hud');
+const yaEl = document.getElementById('ya');
+const sub = document.getElementById('sub');
+const pin = document.getElementById('pin');
+const dist = document.getElementById('dist');
+const nav = document.getElementById('nav');
+const NPAN = 4;
+let PW, L, W, OUT;
+
+const xOf = ya => L + ya / PX;
+const perOf = ya => periods.find(q => ya <= q[1] && ya > q[2]) || periods[periods.length - 1];
+const n0 = n => Math.round(n).toLocaleString('en-US');
+
+function fmt(ya){
+  if(ya <= 0) return 'Now';
+  if(ya >= 1e9) return (ya/1e9).toFixed(2).replace(/0$/,'').replace(/\.0$/,'') + ' billion years ago';
+  if(ya >= 1e6){ const m = ya/1e6; return (m >= 10 ? n0(m) : m.toFixed(1).replace(/\.0$/,'')) + ' million years ago'; }
+  return n0(ya) + ' years ago';
+}
+
+function dots(n, cols, size, cls = ''){
+  cols = Math.max(1, cols);
+  const full = Math.floor(n / cols), rem = n % cols;
+  let h = '';
+  if(full) h += `<div class="dots ${cls}" style="--s:${size}px;width:${cols*size}px;height:${full*size}px"></div>`;
+  if(rem) h += `<div class="dots ${cls}" style="--s:${size}px;width:${rem*size}px;height:${size}px"></div>`;
+  return h;
+}
+
+function intro(){
+  const vw = innerWidth, pad = Math.max(vw*0.06, 20), narrow = vw <= 600;
+  const rowW = Math.min(620, PW - 2*pad - (narrow ? 0 : 256));
+  const lifeCols = Math.floor(rowW / 10);
+  const bigS = narrow ? 5 : 6;
+  const bigCols = Math.floor(Math.min(660, PW - 2*pad) / bigS);
+  const p = (i, inner) => `<section class="pan" style="left:${i*PW}px;width:${PW}px">${inner}</section>`;
+
+  return p(0, `<h1>Time, to scale</h1>
+      <p>Earth is about <b>4.54 billion years old</b>. That number is too big to feel. So let’s build up to it, starting with something you know well.</p>
+      <p>Your own life.</p>
+      <p class="go">Scroll down to move through the page →</p>`)
+   + p(1, `<h2>One dot is one human life, about 80 years.</h2>
+      <div class="rows">` + lives.map(([y,t,s,me]) => `<div class="row"><div class="lb"><b>${n0(y/LIFE)} ${y/LIFE < 1.5 ? 'life' : 'lives'}</b>${t} <span style="color:var(--mute)">· ${s}</span></div><div>${dots(Math.round(y/LIFE), lifeCols, 10, me ? 'me' : '')}</div></div>`).join('') +
+      `</div>`)
+   + p(2, `<h2>Our species has been around for 3,750 lives.</h2>
+      <div class="big">${dots(3750, bigCols, bigS)}</div>
+      <p>Since the dinosaurs died out: <b>825,000 lives</b>. Since Earth formed: <b>about 57 million</b>. Way too many dots for any screen.</p>`)
+   + p(3, `<h2>So let’s change the scale. From here on, 1 pixel = 1,000 years.</h2>
+      <p>At that scale, the whole history of Earth becomes a strip <b>about 1.2 kilometres long</b>. Here’s how long everything else is:</p>
+      <div class="len">
+        <div><b>0.02 mm</b><span>Your life. Thinner than a human hair.</span></div>
+        <div><b>1.4 mm</b><span>All of written history. A grain of sand.</span></div>
+        <div><b>8 cm</b><span>All of Homo sapiens. About the length of your finger.</span></div>
+        <div><b>17 m</b><span>Back to the asteroid that killed the dinosaurs. A city bus.</span></div>
+        <div><b>1.2 km</b><span>Back to the very beginning. That’s where we’re headed.</span></div>
+      </div>
+      <p class="go">We start today and dig back. Top left, Earth’s history also runs as one 24-hour day. Ready? →</p>`);
+}
+
+function build(){
+  const vw = innerWidth;
+  PW = Math.max(vw, 320);
+  L = PW * NPAN + vw * 0.5;
+  OUT = vw + 260;
+  W = L + SPAN + OUT;
+  track.style.width = W + 'px';
+  document.body.style.height = (W - vw + innerHeight) + 'px';
+
+  let h = intro();
+
+  h += `<div class="strip" style="left:${L}px;width:${SPAN}px">` +
+    periods.map(([n,a,b,c]) => `<div class="seg" style="left:${b/PX}px;width:${(a-b)/PX}px;background:${c}"><span style="color:${c}">${n}</span></div>`).join('') +
+    `<div class="ticks"></div></div>`;
+
+  for(let m = 4530; m >= 10; m -= 10) h += `<div class="tk" style="left:${xOf(m*1e6)}px">${fmt(m*1e6)}</div>`;
+
+  h += notes.map(([ya,t,star]) => `<div class="note" style="left:${xOf(ya)}px${star ? ';color:var(--hi)' : ''}">${t}</div>`).join('');
+
+  h += [...events].sort((a,b) => a[0]-b[0]).map(([ya,,t,p,star],i) =>
+    `<div class="ev ${i % 2 ? 'up' : 'dn'}" style="left:${xOf(ya) - (ya === START ? 2 : 0)}px"><div class="card${star ? ' star' : ''}" style="--c:${perOf(ya)[3]}">
+      <div class="y">${fmt(ya)}</div><h3>${t}</h3><p>${p}</p></div></div>`).join('');
+
+  h += `<div class="now" style="left:${xOf(0)}px"><div class="card"><div class="y">Today</div><h3>You are here</h3><p>Everything ever written fits in the next 5 pixels. Blink and you’ll miss it.</p></div></div>`;
+
+  h += `<div class="outro" style="left:${xOf(START)+260}px;width:${OUT-260}px">
+    <h2>This is the beginning.</h2>
+    <p>You just scrolled about <b>1.2 kilometres</b> through 4.54 billion years. Humans showed up in the first 8 centimetres. All of written history was the first 1.4 millimetres. Your life: 0.02 mm.</p>
+    <p><button class="back">Back to today ←</button></p></div>`;
+
+  track.innerHTML = h;
+
+  nav.innerHTML = `<button data-go="start">Start</button><button data-go="prev" aria-label="Previous stop">← Prev</button><button data-go="next" aria-label="Next stop">Next →</button><button data-go="now">Today</button><span class="sep"></span>` +
+    periods.map((q,i) => [q,i]).reverse().map(([[n,,,c],i]) => `<button data-go="p${i}" style="--c:${c}"><i></i>${n}</button>`).join('') +
+    `<span class="sep"></span><button data-go="end" class="end">Skip to the beginning of time</button>`;
+
+  document.getElementById('mapbar').innerHTML =
+    [...periods].reverse().map(([n,a,b,c]) => `<i style="width:${(a-b)/START*100}%;background:${c}"></i>`).join('');
+  lastPer = -1;
+  update();
+  requestAnimationFrame(navEdges);
+}
+
+function clock(ya){
+  const s = Math.round((1 - ya / START) * 86400);
+  const hh = Math.floor(s/3600), mm = Math.floor(s%3600/60), ss = s%60;
+  return [hh,mm,ss].map(v => String(Math.min(v, hh >= 24 ? 0 : v)).padStart(2,'0')).join(':');
+}
+
+let ticking = false;
+function update(){
+  ticking = false;
+  const s = scrollY;
+  track.style.transform = `translate3d(${-s}px,0,0)`;
+  if(typeof parallax === 'function') parallax(s);
+  const centre = s + innerWidth * 0.5;
+  const ya = Math.max(0, Math.min(START, (centre - L) * PX));
+  const inStrip = centre > L - 40;
+  hud.classList.toggle('on', inStrip);
+  if(ya >= 1e9) yaEl.textContent = (ya/1e9).toFixed(3) + ' billion years ago';
+  else if(ya >= 1e6) yaEl.textContent = (ya/1e6).toFixed(1) + ' million years ago';
+  else if(ya >= 1) yaEl.textContent = n0(ya) + ' years ago';
+  else yaEl.textContent = 'Now';
+  const per = perOf(ya);
+  sub.style.setProperty('--per', per[3]);
+  bg.style.setProperty('--pc', inStrip ? per[3] : '#f2c14e');
+  sub.innerHTML = `<b>${per[0]}</b> · on Earth’s 24-hour clock: ${ya <= 0 ? '24:00:00' : clock(ya)}`;
+  pin.style.left = (ya / START * 100) + '%';
+  const m = Math.max(0, centre - L) * MM / 1000;
+  const len = m >= 1000 ? (m/1000).toFixed(2) + ' km' : m >= 1 ? Math.round(m) + ' m' : m >= 0.01 ? Math.round(m*100) + ' cm' : (m*1000).toFixed(1) + ' mm';
+  dist.textContent = !inStrip ? '' : `You’ve scrolled about ${len} of time`;
+  const pi = periods.indexOf(per);
+  nav.querySelectorAll('[data-go^="p"]').forEach(b => b.setAttribute('aria-current', inStrip && b.dataset.go === 'p'+pi ? 'true' : 'false'));
+  if(inStrip && typeof keepInView === 'function') keepInView(pi);
+}
+
+// ---- parallax background ----
+const bg = document.getElementById('bg');
+function rng(seed){ return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function hillSvg(seed, w, bumps, lo, hi){
+  const r = rng(seed), H = 300, pts = [];
+  for(let i = 0; i < bumps; i++) pts.push([i * w / bumps, H - (lo + r() * (hi - lo)) * H]);
+  pts.push([w, pts[0][1]]);
+  let d = `M0 ${H} L0 ${pts[0][1]}`;
+  for(let i = 0; i < pts.length - 1; i++){
+    const [x0,y0] = pts[i], [x1,y1] = pts[i+1], mx = (x0 + x1) / 2;
+    d += ` C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`;
+  }
+  d += ` L${w} ${H} Z`;
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${H}' viewBox='0 0 ${w} ${H}' preserveAspectRatio='none'><path d='${d}'/></svg>`)}")`;
+}
+function starSvg(seed){
+  const r = rng(seed); let c = '';
+  for(let i = 0; i < 70; i++) c += `<circle cx='${(r()*800).toFixed(1)}' cy='${(r()*600).toFixed(1)}' r='${(0.4 + r()*1.1).toFixed(2)}' fill='%23efe9df' opacity='${(0.15 + r()*0.5).toFixed(2)}'/>`;
+  return `url("data:image/svg+xml,${`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='600'>${c}</svg>`.replace(/#/g,'%23').replace(/</g,'%3C').replace(/>/g,'%3E')}")`;
+}
+const layers = [
+  {cls:'stars', f:0.03, img:starSvg(7)},
+  {cls:'hill h1', f:0.08, img:hillSvg(11, 2400, 4, 0.55, 0.95)},
+  {cls:'hill h2', f:0.2, img:hillSvg(29, 1800, 4, 0.5, 0.92)},
+  {cls:'hill h3', f:0.45, img:hillSvg(53, 1600, 4, 0.55, 0.9)}
+].map(l => {
+  const el = document.createElement('div'); el.className = 'px ' + l.cls;
+  if(l.cls === 'stars'){ el.style.backgroundImage = l.img; }
+  else { el.style.webkitMaskImage = l.img; el.style.maskImage = l.img; }
+  bg.appendChild(el); return {...l, el};
+});
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function parallax(s){
+  for(const l of layers){
+    const x = still ? 0 : -(s * l.f) % 504000;
+    if(l.cls === 'stars') l.el.style.backgroundPosition = `${x}px 0`;
+    else { l.el.style.webkitMaskPosition = `${x}px 100%`; l.el.style.maskPosition = `${x}px 100%`; }
+  }
+}
+const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function go(s){ scrollTo({top: Math.max(0, s), behavior: smooth ? 'smooth' : 'auto'}); }
+function stops(){
+  const vw = innerWidth;
+  return [...Array.from({length: NPAN}, (_, i) => i * PW),
+          ...events.map(e => xOf(e[0]) - vw * 0.5), xOf(0) - vw * 0.3].sort((a, b) => a - b);
+}
+function jump(k){
+  const s = scrollY;
+  if(k === 'start') return go(0);
+  if(k === 'end') return go(document.documentElement.scrollHeight);
+  if(k === 'next'){ const t = stops().find(t => t > s + 4); return t == null ? jump('end') : go(t); }
+  if(k === 'prev'){ const t = stops().filter(t => t < s - 4).pop(); return go(t == null ? 0 : t); }
+  if(k === 'now') return go(xOf(0) - innerWidth * 0.3);
+  if(k[0] === 'p'){ const p = periods[+k.slice(1)]; go(xOf(p[2]) - innerWidth * 0.3); }
+}
+const nl = document.getElementById('nl'), nr = document.getElementById('nr');
+function navEdges(){
+  const max = nav.scrollWidth - nav.clientWidth, x = nav.scrollLeft;
+  nl.disabled = x <= 2; nr.disabled = x >= max - 2;
+  nav.style.setProperty('--fl', x > 2 ? '28px' : '0px');
+  nav.style.setProperty('--fr', x < max - 2 ? '28px' : '0px');
+}
+nl.addEventListener('click', () => nav.scrollBy({left: -nav.clientWidth * 0.7}));
+nr.addEventListener('click', () => nav.scrollBy({left: nav.clientWidth * 0.7}));
+nav.addEventListener('scroll', navEdges, {passive:true});
+nav.addEventListener('wheel', e => {
+  e.stopPropagation(); e.preventDefault();
+  nav.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+}, {passive:false});
+let lastPer = -1;
+function keepInView(pi){
+  if(pi === lastPer) return; lastPer = pi;
+  const b = nav.querySelector(`[data-go="p${pi}"]`); if(!b) return;
+  const l = b.offsetLeft - nav.offsetLeft, r = l + b.offsetWidth;
+  if(l < nav.scrollLeft + 30 || r > nav.scrollLeft + nav.clientWidth - 30) nav.scrollTo({left: l - nav.clientWidth / 2 + b.offsetWidth / 2});
+}
+nav.addEventListener('click', e => { const b = e.target.closest('button'); if(b) jump(b.dataset.go); });
+const stage = document.getElementById('stage');
+stage.addEventListener('scroll', () => { stage.scrollLeft = 0; stage.scrollTop = 0; });
+track.addEventListener('click', e => { const b = e.target.closest('.back'); if(b) jump('now'); });
+addEventListener('keydown', e => {
+  if(e.key === 'ArrowRight'){ e.preventDefault(); jump('next'); }
+  if(e.key === 'ArrowLeft'){ e.preventDefault(); jump('prev'); }
+  if(e.key === 'End'){ e.preventDefault(); jump('end'); }
+  if(e.key === 'Home'){ e.preventDefault(); jump('start'); }
+});
+addEventListener('scroll', () => { if(!ticking){ ticking = true; requestAnimationFrame(update); } }, {passive:true});
+addEventListener('wheel', e => { if(Math.abs(e.deltaX) > Math.abs(e.deltaY)){ scrollBy(0, e.deltaX); e.preventDefault(); } }, {passive:false});
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
+build();
+}
+</script>
+</body>
+</html>
